@@ -1,0 +1,66 @@
+package de.auctionmod;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.network.chat.ChatType;
+import net.minecraft.resources.Identifier;
+import org.lwjgl.glfw.GLFW;
+
+public final class AuctionMod implements ClientModInitializer {
+    @Override
+    public void onInitializeClient() {
+        Config.load();
+
+        KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("auctionmod", "main"));
+        KeyMapping open = KeyBindingHelper.registerKeyBinding(
+                new KeyMapping("key.auctionmod.open", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, category));
+
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (Event.current != null) Event.current.tick();
+            while (open.consumeClick()) {
+                if (client.player != null && client.screen == null) {
+                    Config.load();
+                    client.setScreen(new MenuScreen());
+                }
+            }
+        });
+
+        // Zahlungen nur aus Servermeldungen, damit niemand sie per Chat faelschen kann
+        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+            if (overlay || !Event.running()) return;
+            String line = message.getString();
+            Parser.Payment p = Parser.payment(line, Config.pay);
+            if (p != null) {
+                Event.current.pay(p.name(), p.amount());
+                return;
+            }
+            for (var pattern : Config.msg) {
+                var m = pattern.matcher(Parser.clean(line));
+                if (m.find()) {
+                    Event.current.message(m.group("name"), m.group("text"));
+                    return;
+                }
+            }
+        });
+
+        // Normales /msg (Vanilla) kommt als signierte Chatnachricht an
+        ClientReceiveMessageEvents.CHAT.register((message, signed, sender, params, time) -> {
+            if (!Event.running() || sender == null || signed == null) return;
+            if (params.chatType().is(ChatType.MSG_COMMAND_INCOMING)) {
+                Event.current.message(sender.name(), signed.signedContent());
+            }
+        });
+
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            if (Event.running()) Event.current.cancel();
+        });
+
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("auctionmod", "status"), Hud::render);
+    }
+}
