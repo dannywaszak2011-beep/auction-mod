@@ -40,7 +40,7 @@ public final class Event {
         this.end = System.currentTimeMillis() + seconds * 1000L;
         Config.log("START " + (auction ? "Auktion " : "Giveaway ") + itemName());
         if (announce) say(auction
-                ? "Auktion: " + itemName() + " | " + seconds + "s | ab " + Parser.format(minBid) + " | per /pay an mich"
+                ? "Auktion: " + itemName() + " | " + seconds + "s | ab " + Parser.display(minBid) + " | per /pay an mich"
                 : "Giveaway: " + itemName() + " | " + seconds + "s | schreibt mir per /msg"
                         + (this.keyword.isEmpty() ? "" : " das Wort " + this.keyword));
     }
@@ -84,7 +84,7 @@ public final class Event {
         if (auction) winner = leader;
         else if (!players.isEmpty()) winner = players.get(ThreadLocalRandom.current().nextInt(players.size()));
         String text = winner == null ? "Kein Gewinner."
-                : "Gewinner: " + winner + (auction ? " mit " + Parser.format(bids.get(winner)) : "");
+                : "Gewinner: " + winner + (auction ? " mit " + Parser.display(bids.get(winner)) : "");
         Config.log("ENDE " + text);
         chat(text);
         if (announce) say(itemName() + " - " + text);

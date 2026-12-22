@@ -1,7 +1,10 @@
 package de.auctionmod;
 
 import java.math.BigDecimal;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -78,6 +81,12 @@ public final class Parser {
         int v = Integer.parseInt(m.group(1));
         if (m.group(2) != null && m.group(2).startsWith("m")) v *= 60;
         return v >= 5 && v <= 3600 ? v : -1;
+    }
+
+    /** Fuer die Anzeige: 300.000.001 bzw. 1.000,5. Nicht fuer Befehle benutzen. */
+    public static String display(BigDecimal v) {
+        DecimalFormat f = new DecimalFormat("#,##0.##", DecimalFormatSymbols.getInstance(Locale.GERMANY));
+        return f.format(v);
     }
 
     public static String format(BigDecimal v) {
