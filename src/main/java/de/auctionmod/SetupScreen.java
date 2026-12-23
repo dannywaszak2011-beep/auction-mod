@@ -68,7 +68,7 @@ public final class SetupScreen extends Screen {
     }
 
     private String snipeLabel() {
-        return "Anti-Snipe (3s / 10s): " + (antiSnipe ? "An" : "Aus");
+        return "Anti-Snipe (10s / +5s): " + (antiSnipe ? "An" : "Aus");
     }
 
     private void next() {

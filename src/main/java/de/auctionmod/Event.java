@@ -9,7 +9,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.concurrent.ThreadLocalRandom;
 
 /** Die laufende oder zuletzt beendete Auktion bzw. das Giveaway. */
@@ -23,9 +22,9 @@ public final class Event {
     public final boolean announce;
     private long end;
     public final boolean antiSnipe;
-    /** Fuehrungswechsel in den letzten 3s setzt die Uhr wieder auf 10s */
-    private static final long SNIPE_WINDOW = 3_000;
-    private static final long SNIPE_RESET = 10_000;
+    /** Jedes gueltige Gebot in den letzten 10s verlaengert um 5s */
+    private static final long SNIPE_WINDOW = 10_000;
+    private static final long SNIPE_EXTRA = 5_000;
 
     /** Gesamtsumme pro Spieler (Auktion) */
     public final Map<String, BigDecimal> bids = new LinkedHashMap<>();
@@ -72,15 +71,14 @@ public final class Event {
         Config.log("PAY " + name + " " + Parser.format(amount));
         tick(); // Zahlungen nach Ablauf zaehlen nicht mehr
         if (finished || !auction) return;
-        String before = leader;
         BigDecimal total = bids.merge(name, amount, BigDecimal::add);
         // Bei Gleichstand bleibt vorne, wer die Summe zuerst erreicht hat
         if (total.compareTo(minBid) >= 0 && (leader == null || total.compareTo(bids.get(leader)) > 0)) leader = name;
-        // Nur ein neuer Fuehrender verlaengert, sonst koennte man mit $1 endlos ziehen
-        if (antiSnipe && !Objects.equals(before, leader) && end - System.currentTimeMillis() <= SNIPE_WINDOW) {
-            end = System.currentTimeMillis() + SNIPE_RESET;
-            chat("Anti-Snipe: wieder 10 Sekunden (" + leader + " führt)");
-            if (announce) say("Anti-Snipe: noch 10s! " + leader + " führt mit " + Parser.display(bids.get(leader)));
+        // Nur Spieler, deren Summe das Mindestangebot erreicht
+        if (antiSnipe && total.compareTo(minBid) >= 0 && end - System.currentTimeMillis() <= SNIPE_WINDOW) {
+            end += SNIPE_EXTRA;
+            chat("Anti-Snipe: +5 Sekunden (" + name + " hat gezahlt)");
+            if (announce) say("Anti-Snipe: +5s! " + leader + " führt mit " + Parser.display(bids.get(leader)));
         }
     }
 
