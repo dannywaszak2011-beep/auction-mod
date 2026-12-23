@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ThreadLocalRandom;
 
 /** Die laufende oder zuletzt beendete Auktion bzw. das Giveaway. */
@@ -20,7 +21,11 @@ public final class Event {
     public final BigDecimal minBid;
     public final String keyword;
     public final boolean announce;
-    private final long end;
+    private long end;
+    public final boolean antiSnipe;
+    /** Fuehrungswechsel in den letzten 3s setzt die Uhr wieder auf 10s */
+    private static final long SNIPE_WINDOW = 3_000;
+    private static final long SNIPE_RESET = 10_000;
 
     /** Gesamtsumme pro Spieler (Auktion) */
     public final Map<String, BigDecimal> bids = new LinkedHashMap<>();
@@ -31,8 +36,10 @@ public final class Event {
     public String winner;
     private String leader;
 
-    public Event(boolean auction, ItemStack item, int seconds, BigDecimal minBid, String keyword, boolean announce) {
+    public Event(boolean auction, ItemStack item, int seconds, BigDecimal minBid, String keyword, boolean announce,
+                 boolean antiSnipe) {
         this.auction = auction;
+        this.antiSnipe = auction && antiSnipe;
         this.item = item.copy();
         this.minBid = minBid;
         this.keyword = keyword.trim();
@@ -63,10 +70,18 @@ public final class Event {
 
     public void pay(String name, BigDecimal amount) {
         Config.log("PAY " + name + " " + Parser.format(amount));
+        tick(); // Zahlungen nach Ablauf zaehlen nicht mehr
         if (finished || !auction) return;
+        String before = leader;
         BigDecimal total = bids.merge(name, amount, BigDecimal::add);
         // Bei Gleichstand bleibt vorne, wer die Summe zuerst erreicht hat
         if (total.compareTo(minBid) >= 0 && (leader == null || total.compareTo(bids.get(leader)) > 0)) leader = name;
+        // Nur ein neuer Fuehrender verlaengert, sonst koennte man mit $1 endlos ziehen
+        if (antiSnipe && !Objects.equals(before, leader) && end - System.currentTimeMillis() <= SNIPE_WINDOW) {
+            end = System.currentTimeMillis() + SNIPE_RESET;
+            chat("Anti-Snipe: wieder 10 Sekunden (" + leader + " führt)");
+            if (announce) say("Anti-Snipe: noch 10s! " + leader + " führt mit " + Parser.display(bids.get(leader)));
+        }
     }
 
     public void message(String name, String text) {

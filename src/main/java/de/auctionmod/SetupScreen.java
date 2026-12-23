@@ -16,6 +16,7 @@ public final class SetupScreen extends Screen {
     private int step = 1;
     private int seconds = 30;
     private boolean announce = false;
+    private boolean antiSnipe = true;
     private String input = "30";
     private String error = "";
     private EditBox box;
@@ -52,12 +53,22 @@ public final class SetupScreen extends Screen {
                 announce = !announce;
                 b.setMessage(Component.literal(announceLabel()));
             });
-            button("Jetzt starten", cx - 100, cy + 34, 200, b -> start());
+            if (auction) {
+                button(snipeLabel(), cx - 100, cy + 30, 200, b -> {
+                    antiSnipe = !antiSnipe;
+                    b.setMessage(Component.literal(snipeLabel()));
+                });
+            }
+            button("Jetzt starten", cx - 100, cy + 56, 200, b -> start());
         }
     }
 
     private String announceLabel() {
         return "Im Chat ankündigen: " + (announce ? "Ja" : "Nein");
+    }
+
+    private String snipeLabel() {
+        return "Anti-Snipe (3s / 10s): " + (antiSnipe ? "An" : "Aus");
     }
 
     private void next() {
@@ -82,7 +93,7 @@ public final class SetupScreen extends Screen {
                 return;
             }
         }
-        Event.current = new Event(auction, item, seconds, min, auction ? "" : input, announce);
+        Event.current = new Event(auction, item, seconds, min, auction ? "" : input, announce, antiSnipe);
         onClose();
     }
 
@@ -95,7 +106,7 @@ public final class SetupScreen extends Screen {
         g.renderItem(item, cx - 8, cy - 70);
         g.drawCenteredString(font, item.getCount() + "x " + item.getHoverName().getString(), cx, cy - 50, 0xFFFFFFFF);
         g.drawCenteredString(font, question, cx, cy - 34, 0xFFFFAA00);
-        g.drawCenteredString(font, error, cx, cy + 60, 0xFFFF5555);
+        g.drawCenteredString(font, error, cx, cy + 82, 0xFFFF5555);
     }
 
     @Override
