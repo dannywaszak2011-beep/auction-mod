@@ -18,10 +18,42 @@ public final class Config {
     private static final class Data {
         List<String> payPatterns = Parser.DEFAULT_PAY;
         List<String> msgPatterns = Parser.DEFAULT_MSG;
+        // Position der Anzeige: 0 = links/oben, 1 = rechts/unten
+        float hudX = 1f;
+        float hudY = 0f;
+        float hudScale = 1.0f;
     }
 
     public static List<Pattern> pay = compile(Parser.DEFAULT_PAY);
     public static List<Pattern> msg = compile(Parser.DEFAULT_MSG);
+
+    private static Data data = new Data();
+
+    public static float hudX() {
+        return data.hudX;
+    }
+
+    public static float hudY() {
+        return data.hudY;
+    }
+
+    public static float hudScale() {
+        return data.hudScale;
+    }
+
+    public static void setHud(float x, float y, float scale) {
+        data.hudX = Math.max(0f, Math.min(1f, x));
+        data.hudY = Math.max(0f, Math.min(1f, y));
+        data.hudScale = Math.max(0.7f, Math.min(2.0f, scale));
+    }
+
+    public static void save() {
+        try {
+            Files.writeString(dir().resolve("auctionmod.json"), GSON.toJson(data));
+        } catch (Exception e) {
+            System.err.println("[auctionmod] Speichern fehlgeschlagen: " + e);
+        }
+    }
 
     private static Path dir() {
         return FabricLoader.getInstance().getConfigDir();
@@ -40,6 +72,7 @@ public final class Config {
             Data d = GSON.fromJson(Files.readString(file), Data.class);
             pay = compile(d.payPatterns);
             msg = compile(d.msgPatterns);
+            data = d;
         } catch (Exception e) {
             System.err.println("[auctionmod] Config fehlerhaft, nutze Standard: " + e);
         }

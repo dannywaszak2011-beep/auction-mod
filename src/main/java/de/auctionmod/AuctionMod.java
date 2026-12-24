@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.network.chat.ChatType;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 
@@ -16,6 +17,7 @@ public final class AuctionMod implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Config.load();
+        Gamble.init(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("auctionmod-gambling.json"));
 
         KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("auctionmod", "main"));
         KeyMapping open = KeyBindingHelper.registerKeyBinding(
@@ -23,6 +25,15 @@ public final class AuctionMod implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (Event.current != null) Event.current.tick();
+            Gamble.Entry result = Gamble.tick();
+            if (result != null && client.player != null) {
+                client.player.displayClientMessage(Component.literal(result.won()
+                        ? "§6[Gambling] §a§lYOU WIN! §f" + result.mine + " vs " + result.theirs + " gegen " + result.name
+                        : "§6[Gambling] §c§l" + result.name + " §fhat die höhere Zahl und gewinnt: "
+                                + result.theirs + " vs " + result.mine), false);
+                Config.log("GAMBLE " + result.name + " " + Parser.format(result.amount)
+                        + " ich=" + result.mine + " gegner=" + result.theirs);
+            }
             while (open.consumeClick()) {
                 if (client.player != null && client.screen == null) {
                     Config.load();
@@ -33,13 +44,19 @@ public final class AuctionMod implements ClientModInitializer {
 
         // Zahlungen nur aus Servermeldungen, damit niemand sie per Chat faelschen kann
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
-            if (overlay || !Event.running()) return;
+            if (overlay) return;
             String line = message.getString();
             Parser.Payment p = Parser.payment(line, Config.pay);
             if (p != null) {
-                Event.current.pay(p.name(), p.amount());
+                // Gebote einer laufenden Auktion kommen nicht in den Gambling-Bot
+                if (Event.running() && Event.current.auction && !Event.current.finished) {
+                    Event.current.pay(p.name(), p.amount());
+                } else if (Gamble.record(p.name(), p.amount())) {
+                    Config.log("GAMBLE-PAY " + p.name() + " " + Parser.format(p.amount()));
+                }
                 return;
             }
+            if (!Event.running()) return;
             for (var pattern : Config.msg) {
                 var m = pattern.matcher(Parser.clean(line));
                 if (m.find()) {
@@ -59,6 +76,7 @@ public final class AuctionMod implements ClientModInitializer {
 
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             if (Event.running()) Event.current.cancel();
+            Gamble.recording = false;
         });
 
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("auctionmod", "status"), Hud::render);

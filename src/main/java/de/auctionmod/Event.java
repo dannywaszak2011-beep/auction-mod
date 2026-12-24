@@ -21,6 +21,10 @@ public final class Event {
     public final String keyword;
     public final boolean announce;
     private long end;
+    private final long duration;
+    private long extendedAt;
+    private long revealAt;
+    private boolean revealed;
     public final boolean antiSnipe;
     /** Jedes gueltige Gebot in den letzten 10s verlaengert um 5s */
     private static final long SNIPE_WINDOW = 10_000;
@@ -43,7 +47,8 @@ public final class Event {
         this.minBid = minBid;
         this.keyword = keyword.trim();
         this.announce = announce;
-        this.end = System.currentTimeMillis() + seconds * 1000L;
+        this.duration = seconds * 1000L;
+        this.end = System.currentTimeMillis() + duration;
         Config.log("START " + (auction ? "Auktion " : "Giveaway ") + itemName());
         if (announce) say(auction
                 ? "Auktion: " + itemName() + " | " + seconds + "s | ab " + Parser.display(minBid) + " | per /pay an mich"
@@ -52,7 +57,7 @@ public final class Event {
     }
 
     public static boolean running() {
-        return current != null && !current.finished;
+        return current != null && (!current.finished || !current.revealed && !current.cancelled);
     }
 
     public String itemName() {
@@ -61,6 +66,21 @@ public final class Event {
 
     public long secondsLeft() {
         return Math.max(0, (end - System.currentTimeMillis() + 999) / 1000);
+    }
+
+    /** Anteil der Restzeit, 1 = gerade gestartet */
+    public float progress() {
+        long left = Math.max(0, end - System.currentTimeMillis());
+        return left / (float) Math.max(duration, left);
+    }
+
+    public boolean justExtended() {
+        return !finished && System.currentTimeMillis() - extendedAt < 1500;
+    }
+
+    /** Beim Giveaway laufen kurz die Namen durch, bevor der Gewinner feststeht. */
+    public boolean rolling() {
+        return finished && !revealed && !cancelled;
     }
 
     public String leader() {
@@ -77,6 +97,7 @@ public final class Event {
         // Nur Spieler, deren Summe das Mindestangebot erreicht
         if (antiSnipe && total.compareTo(minBid) >= 0 && end - System.currentTimeMillis() <= SNIPE_WINDOW) {
             end += SNIPE_EXTRA;
+            extendedAt = System.currentTimeMillis();
             chat("Anti-Snipe: +5 Sekunden (" + name + " hat gezahlt)");
             if (announce) say("Anti-Snipe: +5s! " + leader + " führt mit " + Parser.display(bids.get(leader)));
         }
@@ -90,12 +111,19 @@ public final class Event {
 
     public void tick() {
         if (!finished && System.currentTimeMillis() >= end) finish();
+        if (rolling() && System.currentTimeMillis() >= revealAt) reveal();
     }
 
     private void finish() {
         finished = true;
         if (auction) winner = leader;
         else if (!players.isEmpty()) winner = players.get(ThreadLocalRandom.current().nextInt(players.size()));
+        revealAt = System.currentTimeMillis() + (!auction && players.size() > 1 ? 3000 : 0);
+        if (System.currentTimeMillis() >= revealAt) reveal();
+    }
+
+    private void reveal() {
+        revealed = true;
         String text = winner == null ? "Kein Gewinner."
                 : "Gewinner: " + winner + (auction ? " mit " + Parser.display(bids.get(winner)) : "");
         Config.log("ENDE " + text);

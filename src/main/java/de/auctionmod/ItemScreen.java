@@ -1,19 +1,23 @@
 package de.auctionmod;
 
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
 /** Verkleinertes Inventar: Klick auf ein Item waehlt es aus. */
-public final class ItemScreen extends Screen {
+public final class ItemScreen extends Ui {
     private static final int SLOT = 20;
     private final boolean auction;
 
     public ItemScreen(boolean auction) {
-        super(Component.literal("Wähle ein Item"));
+        super("Wähle ein Item");
         this.auction = auction;
+    }
+
+    @Override
+    protected void init() {
+        clearKnobs();
+        knob("« Zurück", Gfx.GRAY, width / 2 - 50, height / 2 + 70, 100, () -> minecraft.setScreen(new MenuScreen()));
     }
 
     private int left() {
@@ -21,7 +25,7 @@ public final class ItemScreen extends Screen {
     }
 
     private int slotY(int slot) {
-        int top = height / 2 - 45;
+        int top = height / 2 - 55;
         if (slot == 40) return top + SLOT * 4 + 10;   // Zweithand
         if (slot < 9) return top + SLOT * 3 + 5;      // Hotbar
         return top + (slot / 9 - 1) * SLOT;
@@ -40,15 +44,22 @@ public final class ItemScreen extends Screen {
     }
 
     @Override
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        super.renderBackground(g, mouseX, mouseY, delta);
+        panel(g, width / 2 - 105, height / 2 - 82, 210, 177, auction ? Gfx.AUCTION : Gfx.GIVEAWAY);
+    }
+
+    @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
         super.render(g, mouseX, mouseY, delta);
-        g.drawCenteredString(font, title, width / 2, height / 2 - 65, 0xFFFFFFFF);
         var inventory = minecraft.player.getInventory();
         int hover = slotAt(mouseX, mouseY);
         for (int i = 0; i <= 40; i++) {
             if (i >= 36 && i < 40) continue;
             int x = slotX(i), y = slotY(i);
-            g.fill(x + 1, y + 1, x + SLOT - 1, y + SLOT - 1, i == hover ? 0xFF8B8B8B : 0xFF373737);
+            var theme = auction ? Gfx.AUCTION : Gfx.GIVEAWAY;
+            int border = i == hover ? 0xFFFFFFFF : i < 9 ? Gfx.alpha(theme.a(), 0xB0) : 0xFF39415A;
+            Gfx.slot(g, x, y, SLOT, border);
             ItemStack stack = inventory.getItem(i);
             g.renderItem(stack, x + 2, y + 2);
             g.renderItemDecorations(font, stack, x + 2, y + 2);
@@ -69,10 +80,5 @@ public final class ItemScreen extends Screen {
             }
         }
         return super.mouseClicked(event, doubleClick);
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return false;
     }
 }
