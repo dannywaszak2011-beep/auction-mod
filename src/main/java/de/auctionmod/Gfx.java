@@ -42,40 +42,61 @@ public final class Gfx {
         }
     }
 
-    /** Karte mit abgerundeten Ecken, Verlauf und wanderndem Farbrahmen */
-    public static void card(GuiGraphics g, int x, int y, int w, int h, Theme theme) {
-        g.fill(x + 1, y + h + 1, x + w + 2, y + h + 3, 0x50000000);
-        g.fill(x + w + 1, y + 2, x + w + 3, y + h + 1, 0x50000000);
-        g.fillGradient(x, y, x + w, y + h, 0xF2171B2E, 0xF20B0D16);
-        for (int i = 1; i < w - 1; i += 2) {
-            float t = i / (float) w;
-            int end = x + Math.min(w - 1, i + 2);
-            g.fill(x + i, y - 1, end, y, mix(theme.a, theme.b, wave(3000, t)));
-            g.fill(x + i, y + h, end, y + h + 1, mix(theme.a, theme.b, wave(3000, t + 0.5f)));
-        }
-        g.fillGradient(x - 1, y + 1, x, y + h - 1, theme.a, theme.b);
-        g.fillGradient(x + w, y + 1, x + w + 1, y + h - 1, theme.b, theme.a);
-        g.fill(x, y, x + 1, y + 1, theme.a);
-        g.fill(x + w - 1, y, x + w, y + 1, theme.b);
-        g.fill(x, y + h - 1, x + 1, y + h, theme.b);
-        g.fill(x + w - 1, y + h - 1, x + w, y + h, theme.a);
+    private static int inset(int row, int h, int r) {
+        int d = Math.min(row, h - 1 - row);
+        if (d >= r) return 0;
+        double y = r - d - 0.5;
+        return (int) Math.round(r - Math.sqrt(r * r - y * y));
     }
 
-    /** Farbige Kopfzeile mit Glanz */
-    public static void header(GuiGraphics g, int x, int y, int w, int h, Theme theme) {
-        across(g, x, y, w, h, theme.a, theme.b);
-        g.fillGradient(x, y, x + w, y + h, 0x38FFFFFF, 0x40000000);
-        int shine = (int) (System.currentTimeMillis() % 3500 / 3500f * (w + 120)) - 60;
-        for (int i = 0; i < 24; i++) {
-            int sx = x + shine + i;
-            if (sx >= x && sx < x + w) g.fill(sx, y, sx + 1, y + h, alpha(0xFFFFFF, 48 - Math.abs(i - 12) * 4));
+    /** Rechteck mit runden Ecken und Verlauf von oben nach unten */
+    public static void round(GuiGraphics g, int x, int y, int w, int h, int r, int top, int bottom) {
+        r = Math.min(r, Math.min(w, h) / 2);
+        for (int row = 0; row < h; row++) {
+            int in = inset(row, h, r);
+            g.fill(x + in, y + row, x + w - in, y + row + 1, mix(top, bottom, row / (float) Math.max(1, h - 1)));
         }
+    }
+
+    /** Duenner runder Rand */
+    public static void outline(GuiGraphics g, int x, int y, int w, int h, int r, int color) {
+        r = Math.min(r, Math.min(w, h) / 2);
+        for (int row = 0; row < h; row++) {
+            int in = inset(row, h, r);
+            if (row == 0 || row == h - 1) {
+                g.fill(x + in, y + row, x + w - in, y + row + 1, color);
+                continue;
+            }
+            int next = inset(row < h / 2 ? row - 1 : row + 1, h, r);
+            int len = Math.max(1, next - in);
+            g.fill(x + in, y + row, x + in + len, y + row + 1, color);
+            g.fill(x + w - in - len, y + row, x + w - in, y + row + 1, color);
+        }
+    }
+
+    /** Glasfenster: durchscheinend, weicher Schatten, heller Rand */
+    public static void card(GuiGraphics g, int x, int y, int w, int h, Theme theme) {
+        outline(g, x - 1, y - 1, w + 2, h + 2, 9, 0x40000000);
+        outline(g, x - 2, y - 2, w + 4, h + 4, 10, 0x20000000);
+        round(g, x, y, w, h, 8, 0xD02A3145, 0xE00E111B);
+        outline(g, x, y, w, h, 8, 0x55FFFFFF);
+        // Farbiger Lichtstreifen oben
+        for (int i = 10; i < w - 10; i += 2) {
+            float t = i / (float) w;
+            g.fill(x + i, y, x + Math.min(w - 10, i + 2), y + 1, mix(theme.a, theme.b, wave(3000, t)));
+        }
+    }
+
+    /** Kopfzeile: heller Glanz und Farblinie */
+    public static void header(GuiGraphics g, int x, int y, int w, int h, Theme theme) {
+        g.fillGradient(x + 6, y + 1, x + w - 6, y + h - 2, 0x22FFFFFF, 0x05FFFFFF);
+        across(g, x + 8, y + h - 1, w - 16, 1, alpha(theme.a, 0xD0), alpha(theme.b, 0xD0));
     }
 
     /** Inventarfach */
     public static void slot(GuiGraphics g, int x, int y, int size, int border) {
-        g.fill(x, y, x + size, y + size, border);
-        g.fillGradient(x + 1, y + 1, x + size - 1, y + size - 1, 0xFF252A3D, 0xFF151827);
+        round(g, x, y, size, size, 4, 0x30FFFFFF, 0x14FFFFFF);
+        outline(g, x, y, size, size, 4, border);
     }
 
     public static String fit(Font font, String text, int max) {

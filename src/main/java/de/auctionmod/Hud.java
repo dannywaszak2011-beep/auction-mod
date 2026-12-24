@@ -87,7 +87,11 @@ public final class Hud {
 
     static View gambleView() {
         List<Row> rows = new ArrayList<>();
-        for (int i = Gamble.entries.size() - 1; i >= 0 && rows.size() < 5; i--) {
+        // Aelteste offene Zahlung zuerst
+        int first = 0;
+        while (first < Gamble.entries.size() && Gamble.entries.get(first).done()) first++;
+        first = Math.max(0, Math.min(first, Gamble.entries.size() - 5));
+        for (int i = first; i < Gamble.entries.size() && rows.size() < 5; i++) {
             Gamble.Entry p = Gamble.entries.get(i);
             boolean hidden = p == Gamble.current() && Gamble.rolling();
             String badge = !p.done() || hidden ? "?" : p.won() ? "✔" : "✖";

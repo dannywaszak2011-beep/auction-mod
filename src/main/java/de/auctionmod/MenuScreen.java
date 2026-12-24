@@ -5,10 +5,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 public final class MenuScreen extends Ui {
-    private static final int W = 230;
+    private static final int W = 320;
     private int panelHeight;
     private int top;
     private int refundTitleY;
+    private int refundStart;
 
     public MenuScreen() {
         super("§lAuktion, Giveaway & Gambling");
@@ -18,60 +19,71 @@ public final class MenuScreen extends Ui {
     protected void init() {
         clearKnobs();
         refundTitleY = 0;
-        top = Math.max(4, height / 2 - 125);
-        int x = width / 2 - 105, y = top + 38;
-        if (Event.running()) {
-            tile("Abbrechen", "Laufende Runde beenden", new ItemStack(Items.BARRIER), Gfx.RED, x, y, 210, () -> {
+        top = Math.max(4, height / 2 - 110);
+        int x = width / 2 - 150, y = top + 40;
+        boolean running = Event.running();
+        if (running) {
+            bigTile("Abbrechen", "Runde\nbeenden", new ItemStack(Items.BARRIER), Gfx.RED, x, y, 196, () -> {
                 Event.current.cancel();
                 rebuildWidgets();
             });
-            y += 37;
         } else {
-            tile("Auktion", "Höchstes Gebot gewinnt", new ItemStack(Items.GOLD_INGOT), Gfx.AUCTION, x, y, 210,
+            bigTile("Auktion", "Höchstes Gebot\ngewinnt", new ItemStack(Items.GOLD_INGOT), Gfx.AUCTION, x, y, 96,
                     () -> minecraft.setScreen(new ItemScreen(true)));
-            tile("Giveaway", "Der Zufall entscheidet", new ItemStack(Items.CHEST), Gfx.GIVEAWAY, x, y + 37, 210,
+            bigTile("Giveaway", "Zufall\nentscheidet", new ItemStack(Items.CHEST), Gfx.GIVEAWAY, x + 102, y, 96,
                     () -> minecraft.setScreen(new ItemScreen(false)));
-            y += 74;
         }
-        tile("Gambling", Gamble.recording ? "Bot speichert gerade" : "Bot für Zahlungen",
-                new ItemStack(Items.EMERALD), Gfx.GAMBLING, x, y, 210,
+        bigTile("Gambling", Gamble.recording ? "Bot speichert\ngerade" : "Bot für\nZahlungen",
+                new ItemStack(Items.EMERALD), Gfx.GAMBLING, x + 204, y, 96,
                 () -> minecraft.setScreen(new GamblingScreen()));
-        y += 37;
-        boolean old = !Event.running() && Event.current != null;
-        knob(old ? "Verschieben" : "Anzeige verschieben", Gfx.BLUE, x, y, old ? 103 : 210,
+        y += 106;
+
+        boolean old = !running && Event.current != null;
+        knob("Anzeige verschieben", Gfx.BLUE, x, y, old ? 147 : 300,
                 () -> minecraft.setScreen(new PositionScreen()));
         if (old) {
             var refunds = Event.current.refunds();
-            knob("Ausblenden", Gfx.GRAY, x + 107, y, 103, () -> {
+            knob("Ergebnis ausblenden", Gfx.GRAY, x + 153, y, 147, () -> {
                 Event.current = null;
                 rebuildWidgets();
             });
-            y += 25;
+            y += 24;
             if (!refunds.isEmpty()) {
                 refundTitleY = y + 2;
                 y += 14;
-                for (var entry : refunds.entrySet()) {
-                    if (y > height - 22) break;
+                // So viele wie auf den Bildschirm passen, der Rest ueber "Weitere"
+                var list = new java.util.ArrayList<>(refunds.entrySet());
+                int fit = Math.max(1, (height - 18 - y) / 19);
+                if (refundStart >= list.size()) refundStart = 0;
+                if (list.size() > fit) {
+                    knob("Weitere »", Gfx.GRAY, x + 232, y - 14, 68, 13, () -> {
+                        refundStart += fit;
+                        rebuildWidgets();
+                    });
+                }
+                for (int i = refundStart; i < list.size() && i < refundStart + fit; i++, y += 19) {
+                    var entry = list.get(i);
                     String cmd = "/pay " + entry.getKey() + " " + Parser.format(entry.getValue());
-                    knob(entry.getKey() + ": $" + Parser.display(entry.getValue()), Gfx.GREEN, x, y, 210, 16,
+                    knob(entry.getKey() + ": $" + Parser.display(entry.getValue()), Gfx.GREEN, x, y, 300, 16,
                             () -> minecraft.keyboardHandler.setClipboard(cmd));
-                    y += 19;
                 }
             }
         } else {
-            y += 25;
+            y += 24;
         }
-        panelHeight = y - top + 2;
+        panelHeight = y - top + 16;
     }
 
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
         super.renderBackground(g, mouseX, mouseY, delta);
         panel(g, width / 2 - W / 2, top, W, panelHeight, Gfx.AUCTION);
-        g.drawCenteredString(font, Event.running() ? "§aEs läuft gerade eine Runde" : "§7Was möchtest du starten?",
+        g.drawCenteredString(font, Event.running() ? "§aEs läuft gerade eine Runde" : "§7Wähle ein Feature",
                 width / 2, top + 26, 0xFFFFFFFF);
+        g.drawCenteredString(font, "§8Klicke auf eine Kachel  -  ESC zum Schließen",
+                width / 2, top + panelHeight - 11, 0xFFFFFFFF);
         if (refundTitleY > 0) {
-            g.drawCenteredString(font, "§eZurückzahlen (Klick kopiert):", width / 2, refundTitleY, 0xFFFFFFFF);
+            g.drawCenteredString(font, "§eZurückzahlen (Klick kopiert):", width / 2 - 30, refundTitleY, 0xFFFFFFFF);
         }
     }
 }

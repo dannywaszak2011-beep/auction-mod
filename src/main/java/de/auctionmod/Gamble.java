@@ -20,6 +20,8 @@ public final class Gamble {
         BigDecimal amount;
         /** Gezogene Zahlen, 0 = noch nicht ausgelost */
         int mine, theirs;
+        /** exact: echte Servermeldung, paid: /pay wurde schon gesendet */
+        boolean exact, paid;
 
         boolean done() {
             return mine > 0;
@@ -33,6 +35,7 @@ public final class Gamble {
     private static final SecureRandom RANDOM = new SecureRandom();
     static final List<Entry> entries = new ArrayList<>();
     static boolean recording;
+    static boolean autoPay = true;
     /** Zaehlt Aenderungen, damit offene Menues sich neu aufbauen */
     static int version;
     private static Path file;
@@ -70,11 +73,12 @@ public final class Gamble {
     }
 
     /** true, wenn die Zahlung gespeichert wurde */
-    static boolean record(String name, BigDecimal amount) {
+    static boolean record(String name, BigDecimal amount, boolean exact) {
         if (!recording) return false;
         Entry e = new Entry();
         e.name = name;
         e.amount = amount;
+        e.exact = exact;
         entries.add(e);
         changed();
         return true;
@@ -113,6 +117,22 @@ public final class Gamble {
         revealed = true;
         version++;
         return current;
+    }
+
+    /** Auszahlung an den Gewinner: doppelter Einsatz */
+    static String payCommand(Entry e) {
+        return "pay " + e.name + " " + Parser.format(e.amount.multiply(BigDecimal.valueOf(2)));
+    }
+
+    /**
+     * Gibt den Befehl zurueck, wenn jetzt automatisch gezahlt werden soll, sonst null.
+     * Wird vor dem Senden als bezahlt gespeichert, damit nie doppelt gezahlt wird.
+     */
+    static String claimPayout(Entry e) {
+        if (!autoPay || !e.done() || e.won() || e.paid || !e.exact) return null;
+        e.paid = true;
+        changed();
+        return payCommand(e);
     }
 
     static void remove(Entry e) {

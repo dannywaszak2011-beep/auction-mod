@@ -28,6 +28,14 @@ public final class Parser {
             "^\\[" + NAME + " -> (?:me|mir|you|dir|Du)\\] (?<text>.*)$",
             "^(?:From|Von) " + NAME + ": (?<text>.*)$");
 
+    private static final Pattern EXACT = Pattern.compile(
+            "^You received \\$\\d[\\d.,]*[kKmMbB]? from [.*~]?[A-Za-z0-9_]{2,16}\\.?$");
+
+    /** Nur die genaue Servermeldung darf spaeter automatisch ausgezahlt werden. */
+    public static boolean exact(String line) {
+        return EXACT.matcher(clean(line)).matches();
+    }
+
     public static String clean(String s) {
         return s.replaceAll("§.", "").trim();
     }

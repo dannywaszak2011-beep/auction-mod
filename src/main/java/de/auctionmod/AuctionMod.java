@@ -31,6 +31,15 @@ public final class AuctionMod implements ClientModInitializer {
                         ? "§6[Gambling] §a§lYOU WIN! §f" + result.mine + " vs " + result.theirs + " gegen " + result.name
                         : "§6[Gambling] §c§l" + result.name + " §fhat die höhere Zahl und gewinnt: "
                                 + result.theirs + " vs " + result.mine), false);
+                String command = Gamble.claimPayout(result);
+                if (command != null) {
+                    client.player.connection.sendCommand(command);
+                    client.player.displayClientMessage(Component.literal("§6[Gambling] §7Gesendet: /" + command), false);
+                    Config.log("AUSZAHLUNG /" + command);
+                } else if (!result.won()) {
+                    client.player.displayClientMessage(Component.literal(
+                            "§6[Gambling] §eNicht automatisch bezahlt. Klick im Menü auf die rote Zeile."), false);
+                }
                 Config.log("GAMBLE " + result.name + " " + Parser.format(result.amount)
                         + " ich=" + result.mine + " gegner=" + result.theirs);
             }
@@ -51,7 +60,7 @@ public final class AuctionMod implements ClientModInitializer {
                 // Gebote einer laufenden Auktion kommen nicht in den Gambling-Bot
                 if (Event.running() && Event.current.auction && !Event.current.finished) {
                     Event.current.pay(p.name(), p.amount());
-                } else if (Gamble.record(p.name(), p.amount())) {
+                } else if (Gamble.record(p.name(), p.amount(), Parser.exact(line))) {
                     Config.log("GAMBLE-PAY " + p.name() + " " + Parser.format(p.amount()));
                 }
                 return;

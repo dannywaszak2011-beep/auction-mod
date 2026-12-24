@@ -2,7 +2,6 @@ package de.auctionmod;
 
 import net.minecraft.client.gui.GuiGraphics;
 
-import java.math.BigDecimal;
 
 /** Liste der gespeicherten Zahlungen. Klick auf eine offene Zahlung lost sie aus. */
 public final class GamblingScreen extends Ui {
@@ -27,16 +26,21 @@ public final class GamblingScreen extends Ui {
 
         knob("«", Gfx.GRAY, width / 2 - W / 2 + 4, top + 3, 16, 14, () -> minecraft.setScreen(new MenuScreen()));
         knob(Gamble.recording ? "● Speichern: AN" : "○ Speichern: AUS", Gamble.recording ? Gfx.GREEN : Gfx.RED,
-                x, top + 25, 250, 20, () -> {
+                x, top + 25, 123, 20, () -> {
                     Gamble.recording = !Gamble.recording;
+                    rebuildWidgets();
+                });
+        knob(Gamble.autoPay ? "● Auto-Pay: AN" : "○ Auto-Pay: AUS", Gamble.autoPay ? Gfx.GREEN : Gfx.RED,
+                x + 127, top + 25, 123, 20, () -> {
+                    Gamble.autoPay = !Gamble.autoPay;
                     rebuildWidgets();
                 });
 
         int pages = Math.max(1, (Gamble.entries.size() + rows - 1) / rows);
         page = Math.max(0, Math.min(page, pages - 1));
         int y = top + 90;
-        // Neueste zuerst
-        for (int i = Gamble.entries.size() - 1 - page * rows, n = 0; i >= 0 && n < rows; i--, n++, y += 19) {
+        // Wer zuerst gezahlt hat, steht oben
+        for (int i = page * rows; i < Gamble.entries.size() && i < (page + 1) * rows; i++, y += 19) {
             row(Gamble.entries.get(i), x, y);
         }
 
@@ -69,9 +73,9 @@ public final class GamblingScreen extends Ui {
         } else if (e.won()) {
             knob("✔ " + base + "  (" + e.mine + ":" + e.theirs + ")", Gfx.GREEN, x, y, 230, 17, () -> {});
         } else {
-            // Verloren: Klick kopiert die Auszahlung (doppelter Einsatz)
-            String cmd = "/pay " + e.name + " " + Parser.format(e.amount.multiply(BigDecimal.valueOf(2)));
-            knob("✖ " + base + "  (" + e.mine + ":" + e.theirs + ") kopieren", Gfx.RED, x, y, 230, 17,
+            // Verloren: Klick kopiert die Auszahlung, falls sie nicht ankam
+            String cmd = "/" + Gamble.payCommand(e);
+            knob("✖ " + base + (e.paid ? "  gesendet" : "  kopieren"), e.paid ? Gfx.GRAY : Gfx.RED, x, y, 230, 17,
                     () -> minecraft.keyboardHandler.setClipboard(cmd));
         }
         knob("x", Gfx.GRAY, x + 234, y, 16, 17, () -> {
